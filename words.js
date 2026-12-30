@@ -2066,7 +2066,7 @@ function buildExample(word, part, definition) {
   }
 }
 
-const ALL_WORDS = RAW_WORDS.trim().split("\n").map((line, index) => {
+const ALL_WORDS = `${RAW_WORDS.trim()}\n${EXTRA_WORDS.trim()}`.split("\n").map((line, index) => {
   const [word, part, definition] = line.split("|");
   return {
     id: index + 1,
@@ -2077,7 +2077,16 @@ const ALL_WORDS = RAW_WORDS.trim().split("\n").map((line, index) => {
   };
 });
 
-const VOCAB_WORDS = ALL_WORDS.slice(0, 1000);
+function scrambleKey(word) {
+  let hash = 2166136261;
+  for (let i = 0; i < word.length; i += 1) {
+    hash = Math.imul(hash ^ word.charCodeAt(i), 16777619) >>> 0;
+  }
+  return hash;
+}
+
+const VOCAB_WORDS = [...new Map(ALL_WORDS.reverse().map((entry) => [entry.word.toLowerCase(), entry])).values()]
+  .sort((left, right) => scrambleKey(left.word) - scrambleKey(right.word));
 
 const ANALOGIES = [
   {
