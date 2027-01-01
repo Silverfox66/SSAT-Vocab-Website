@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vocab Learner</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=4" />
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-LK7934ZCXX"></script>
     <script>
     window.dataLayer = window.dataLayer || [];
@@ -26,7 +26,7 @@
         <h2 id="welcome-title">Welcome!</h2>
         <p class="intro-text">
           Build your vocabulary a little every day. Flip through flashcards, take quizzes to raise your
-          ELO rating, and check your analysis to see which words need more practice.
+          local ELO rating, and check your analysis to see which words need more practice.
         </p>
         <figure class="qotd inset">
           <p class="prompt-label">Quote of the Day</p>
@@ -35,9 +35,9 @@
         </figure>
         <h3>Your Stats</h3>
         <div class="stats-grid">
-          <div class="metric"><span class="metric-label">ELO Rating</span><strong id="elo-rating">800</strong></div>
+          <div class="metric"><span class="metric-label">Local ELO Rating</span><strong id="elo-rating">800</strong></div>
           <div class="metric"><span class="metric-label">Day Streak</span><strong id="streak-count">0</strong></div>
-          <div class="metric"><span class="metric-label">Leaderboard Rank</span><strong id="stat-rank">—</strong></div>
+          <div class="metric"><span class="metric-label">Minutes on Site</span><strong id="time-spent">0</strong></div>
           <div class="metric"><span class="metric-label">Tests Taken</span><strong id="stat-tests">0</strong></div>
           <div class="metric"><span class="metric-label">Quiz Accuracy</span><strong id="stat-accuracy">—</strong></div>
           <div class="metric"><span class="metric-label">Best Score</span><strong id="stat-best">—</strong></div>
@@ -71,10 +71,6 @@
             <button class="mode-card" data-mode="wordbank">
               <span>Word Bank</span>
               <small>Search all <span data-word-total></span> words anytime.</small>
-            </button>
-            <button class="mode-card" data-mode="leaderboard">
-              <span>Leaderboard</span>
-              <small>See ELO ratings and compete with others.</small>
             </button>
             <button class="mode-card" data-mode="analysis">
               <span>Analysis</span>
@@ -159,14 +155,6 @@
               <div class="option-grid" id="quiz-options"></div>
               <p class="feedback" id="quiz-feedback"></p>
               <p class="explanation" id="quiz-summary"></p>
-              <form class="username-form" id="username-form" hidden>
-                <label for="username-input">Add a username to the leaderboard (optional)</label>
-                <div class="toolbar">
-                  <input id="username-input" type="text" maxlength="20" placeholder="Your username" autocomplete="off" />
-                  <button class="primary" type="submit">Save Score</button>
-                </div>
-                <p class="feedback" id="username-feedback"></p>
-              </form>
               <div class="toolbar">
                 <button class="secondary" id="next-question">Next Question</button>
                 <button class="ghost" id="reset-quiz">Reset Quiz</button>
@@ -261,34 +249,6 @@
             <div class="wordbank-list panel inset" id="wordbank-list"></div>
           </section>
 
-          <section class="study-panel" id="leaderboard">
-            <div class="panel-header">
-              <div>
-                <p class="section-kicker">ELO Leaderboard</p>
-                <h2>Chess-style competitive rankings.</h2>
-              </div>
-              <div class="chip-row">
-                <span class="pill" id="your-rank">Your Rank: —</span>
-                <button class="ghost" id="refresh-leaderboard">Refresh</button>
-              </div>
-            </div>
-            <div class="leaderboard-container panel inset">
-              <table class="leaderboard-table">
-                <thead>
-                  <tr>
-                    <th>Rank</th>
-                    <th>Player</th>
-                    <th>ELO Rating</th>
-                    <th>Tests Taken</th>
-                    <th>Win Rate</th>
-                  </tr>
-                </thead>
-                <tbody id="leaderboard-body">
-                </tbody>
-              </table>
-            </div>
-          </section>
-
           <section class="study-panel" id="analysis">
             <div class="panel-header">
               <div>
@@ -346,6 +306,6 @@
 
     <script src="./words-extra.js"></script>
     <script src="./words.js"></script>
-    <script src="./script.js"></script>
+    <script src="./script.js?v=4"></script>
   </body>
 </html>
