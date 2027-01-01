@@ -3,25 +3,28 @@ const QUIZ_ROUNDS_PER_LEVEL = 10;
 const FLASHCARD_SET_SIZE = 50;
 const ELO_STARTING = 800;
 const ELO_MINIMUM = 100;
-const ELO_POINTS = {
-  easy: { gain: 12, loss: 18 },
-  medium: { gain: 20, loss: 14 },
-  hard: { gain: 30, loss: 14 },
-};
-const VERY_HARD_BONUS = 1.5;
 const BEST_QUIZ_SCORE_KEY = "vocab-best-quiz-score";
 const USER_ELO_KEY = "vocab-user-elo-v2";
 const STREAK_KEY = "vocab-streak";
 const LAST_ACTIVE_KEY = "vocab-last-active";
 const PERFORMANCE_HISTORY_KEY = "vocab-performance-history";
-const LEADERBOARD_KEY = "vocab-leaderboard-v2";
 const USERNAME_KEY = "vocab-username";
+const TESTS_TAKEN_KEY = "vocab-tests-taken";
+const TIME_SPENT_KEY = "vocab-time-spent";
 const QUOTE_KEY = "vocab-quote";
 const SEEN_QUOTES_KEY = "vocab-quotes-seen";
 
 const FLASHCARD_SETS = Array.from({ length: Math.ceil(VOCAB_WORDS.length / FLASHCARD_SET_SIZE) }, (_, index) =>
   VOCAB_WORDS.slice(index * FLASHCARD_SET_SIZE, (index + 1) * FLASHCARD_SET_SIZE)
 );
+
+function loadTestsTaken() {
+  const saved = localStorage.getItem(TESTS_TAKEN_KEY);
+  if (saved !== null) return Number(saved);
+  const username = localStorage.getItem(USERNAME_KEY) || "";
+  const oldPlayers = JSON.parse(localStorage.getItem("vocab-leaderboard-v2") || "[]");
+  return oldPlayers.find((player) => player.username.toLowerCase() === username.toLowerCase())?.tests || 0;
+}
 
 const state = {
   currentMode: "flashcards",
@@ -35,7 +38,7 @@ const state = {
   streak: Number(localStorage.getItem(STREAK_KEY) || 0),
   lastActive: localStorage.getItem(LAST_ACTIVE_KEY) || null,
   username: localStorage.getItem(USERNAME_KEY) || "",
-  lastResult: null,
+  testsTaken: loadTestsTaken(),
   performanceHistory: JSON.parse(localStorage.getItem(PERFORMANCE_HISTORY_KEY) || "[]"),
   quiz: { level: "easy", roundIndex: 0, questionIndex: 0, correct: 0, eloChange: 0, current: null, answered: false, complete: false },
   analogies: { level: "easy", setIndex: 0, questionIndex: 0, answered: false },
@@ -48,9 +51,6 @@ const elements = {
   panels: document.querySelectorAll(".study-panel"),
   homeView: document.getElementById("home-view"),
   studyNav: document.getElementById("study-nav"),
-  usernameForm: document.getElementById("username-form"),
-  usernameInput: document.getElementById("username-input"),
-  usernameFeedback: document.getElementById("username-feedback"),
   wordCount: document.getElementById("word-count"),
   masteredCount: document.getElementById("mastered-count"),
   flashcard: document.getElementById("flashcard"),
@@ -85,15 +85,35 @@ const elements = {
   wordbankSearch: document.getElementById("wordbank-search"),
   wordbankList: document.getElementById("wordbank-list"),
   streakCount: document.getElementById("streak-count"),
+  timeSpent: document.getElementById("time-spent"),
   eloRating: document.getElementById("elo-rating"),
-  leaderboardBody: document.getElementById("leaderboard-body"),
-  refreshLeaderboard: document.getElementById("refresh-leaderboard"),
-  yourRank: document.getElementById("your-rank"),
   weakWordsList: document.getElementById("weak-words-list"),
   categoryPerformance: document.getElementById("category-performance"),
   improvementSuggestions: document.getElementById("improvement-suggestions"),
   clearAnalysis: document.getElementById("clear-analysis"),
 };
+
+let timeTrackingStart = document.visibilityState === "visible" ? Date.now() : null;
+
+function readTimeSpent() {
+  return JSON.parse(localStorage.getItem(TIME_SPENT_KEY) || '{"totalMs":0,"lastRecorded":0}');
+}
+
+function renderTimeSpent() {
+  elements.timeSpent.textContent = Math.floor(readTimeSpent().totalMs / 60000);
+}
+
+function saveTimeSpent() {
+  if (timeTrackingStart === null) return;
+  const now = Date.now();
+  const saved = readTimeSpent();
+  const start = Math.max(timeTrackingStart, Math.min(saved.lastRecorded, now));
+  saved.totalMs += Math.max(0, now - start);
+  saved.lastRecorded = now;
+  localStorage.setItem(TIME_SPENT_KEY, JSON.stringify(saved));
+  timeTrackingStart = now;
+  renderTimeSpent();
+}
 
 function shuffle(items) {
   const copy = [...items];
@@ -146,10 +166,12 @@ const VERY_HARD_WORDS = new Set(
     .slice(0, Math.round(VOCAB_WORDS.length / 10))
     .map((entry) => entry.id)
 );
+const DIFFICULTY_SCORES = [...new Set(VOCAB_WORDS.map(quizDifficultyScore))].sort((a, b) => a - b);
 
 function questionPoints(entry) {
-  const { gain, loss } = ELO_POINTS[state.quiz.level];
-  return { gain: VERY_HARD_WORDS.has(entry.id) ? Math.round(gain * VERY_HARD_BONUS) : gain, loss };
+  const index = DIFFICULTY_SCORES.indexOf(quizDifficultyScore(entry));
+  const difficulty = index / Math.max(1, DIFFICULTY_SCORES.length - 1);
+  return { gain: 8 + Math.round(24 * difficulty), loss: 8 + Math.round(16 * difficulty) };
 }
 
 function formatChange(change) {
@@ -440,8 +462,6 @@ function resetQuiz() {
   state.quiz.current = null;
   state.quiz.answered = false;
   state.quiz.complete = false;
-  state.lastResult = null;
-  elements.usernameForm.hidden = true;
   elements.quizFeedback.textContent = "";
   elements.quizSummary.textContent = "";
   newQuizQuestion();
@@ -461,13 +481,10 @@ function finishQuiz() {
   document.getElementById("next-question").textContent =
     state.quiz.roundIndex === QUIZ_ROUNDS_PER_LEVEL - 1 ? "Restart Level" : "Next Quiz";
 
-  updateStreakAndElo(percent, state.quiz.eloChange);
-  elements.quizSummary.textContent += ` ELO ${formatChange(state.userElo - state.lastResult.before.elo)}, now ${state.userElo}.`;
+  const previousElo = state.userElo;
+  updateStreakAndElo(state.quiz.eloChange);
+  elements.quizSummary.textContent += ` ELO ${formatChange(state.userElo - previousElo)}, now ${state.userElo}.`;
   renderAnalysis();
-  elements.usernameForm.hidden = false;
-  elements.usernameForm.querySelector("button").disabled = false;
-  elements.usernameInput.value = state.username;
-  elements.usernameFeedback.textContent = "";
 
   if (percent > state.bestScore) {
     state.bestScore = percent;
@@ -722,7 +739,7 @@ function renderWordBank() {
   });
 }
 
-function updateStreakAndElo(quizPercentage, eloChange) {
+function updateStreakAndElo(eloChange) {
   const today = new Date().toDateString();
   const lastActive = state.lastActive;
   
@@ -743,71 +760,11 @@ function updateStreakAndElo(quizPercentage, eloChange) {
     localStorage.setItem(LAST_ACTIVE_KEY, today);
   }
 
-  const players = loadPlayers();
-  const player = findPlayer(players, state.username);
-  state.lastResult = { percent: quizPercentage, eloChange, username: state.username, before: { ...player } };
-  applyResult(player, state.lastResult);
-  savePlayers(players);
-}
-
-function loadPlayers() {
-  const saved = JSON.parse(localStorage.getItem(LEADERBOARD_KEY) || "[]");
-  const players = saved.filter((player) => player.username !== "Anonymous");
-  if (!players.some((player) => player.username === "")) {
-    const elo = state.username ? ELO_STARTING : state.userElo;
-    players.push({ username: "", elo, tests: 0, wins: 0 });
-  }
-  return players;
-}
-
-function findPlayer(players, username) {
-  let player = players.find((entry) => entry.username.toLowerCase() === username.toLowerCase());
-  if (!player) {
-    player = { username, elo: ELO_STARTING, tests: 0, wins: 0 };
-    players.push(player);
-  }
-  return player;
-}
-
-function applyResult(player, { percent, eloChange }) {
-  player.elo = Math.max(ELO_MINIMUM, player.elo + eloChange);
-  player.tests = (player.tests || 0) + 1;
-  player.wins = (player.wins || 0) + (percent > 50 ? 1 : 0);
-}
-
-function savePlayers(players) {
-  localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(players));
-  state.userElo = findPlayer(players, state.username).elo;
+  state.userElo = Math.max(ELO_MINIMUM, state.userElo + eloChange);
+  state.testsTaken += 1;
   localStorage.setItem(USER_ELO_KEY, state.userElo);
+  localStorage.setItem(TESTS_TAKEN_KEY, state.testsTaken);
   updateMetrics();
-  renderLeaderboard();
-}
-
-function saveUsername(event) {
-  event.preventDefault();
-  const name = elements.usernameInput.value.trim();
-  const result = state.lastResult;
-  if (!name || !result) {
-    elements.usernameFeedback.textContent = "Type a username first.";
-    return;
-  }
-  const players = loadPlayers();
-  const previous = findPlayer(players, result.username);
-  const existing = players.find((entry) => entry.username.toLowerCase() === name.toLowerCase());
-  if (existing !== previous) {
-    if (!result.username && !existing) {
-      previous.username = name;
-    } else {
-      Object.assign(previous, result.before);
-      applyResult(findPlayer(players, name), result);
-    }
-  }
-  state.username = findPlayer(players, name).username;
-  localStorage.setItem(USERNAME_KEY, state.username);
-  savePlayers(players.filter((player) => !player.username || player.tests > 0));
-  state.lastResult = null;
-  elements.usernameForm.querySelector("button").disabled = true;
-  elements.usernameFeedback.textContent = `Saved! ${state.username} is rated ${state.userElo}.`;
 }
 
 function recordPerformance(wordId, correct) {
@@ -962,37 +919,6 @@ function generateSuggestions(weakWords, categoryPerf) {
   return suggestions.slice(0, 3);
 }
 
-function renderLeaderboard() {
-  const leaderboard = rankedPlayers();
-
-  elements.leaderboardBody.innerHTML = "";
-  elements.yourRank.textContent = "Your Rank: —";
-
-  leaderboard.forEach((user, index) => {
-    const isUserRow = user.username === state.username;
-    const row = document.createElement("tr");
-    if (isUserRow) {
-      row.className = "user-row";
-      elements.yourRank.textContent = `Your Rank: #${index + 1} of ${leaderboard.length}`;
-    }
-
-    const winRate = user.tests > 0 ? Math.round((user.wins / user.tests) * 100) : 0;
-    const cells = [index + 1, `${user.username}${isUserRow ? " (You)" : ""}`, user.elo, user.tests || 0, `${winRate}%`];
-    cells.forEach((value) => {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.appendChild(cell);
-    });
-    elements.leaderboardBody.appendChild(row);
-  });
-}
-
-function rankedPlayers() {
-  return loadPlayers()
-    .filter((player) => player.username)
-    .sort((a, b) => b.elo - a.elo);
-}
-
 function currentStreak() {
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
@@ -1008,24 +934,20 @@ function updateMetrics() {
   elements.masteredCount.textContent = state.mastered.size;
   elements.streakCount.textContent = currentStreak();
   elements.eloRating.textContent = state.userElo;
+  renderTimeSpent();
   renderHomeStats();
 }
 
 function renderHomeStats() {
-  const players = loadPlayers();
-  const me = players.find((player) => player.username === state.username) || players[0];
-  const ranked = rankedPlayers();
-  const rank = ranked.findIndex((player) => player.username === state.username);
   const history = state.performanceHistory;
   const correct = history.filter((record) => record.correct).length;
 
   document.getElementById("welcome-title").textContent = state.username ? `Welcome back, ${state.username}!` : "Welcome!";
-  document.getElementById("stat-tests").textContent = me.tests || 0;
+  document.getElementById("stat-tests").textContent = state.testsTaken;
   document.getElementById("stat-accuracy").textContent = history.length
     ? `${Math.round((correct / history.length) * 100)}%`
     : "—";
   document.getElementById("stat-best").textContent = state.bestScore ? `${state.bestScore}%` : "—";
-  document.getElementById("stat-rank").textContent = rank >= 0 ? `#${rank + 1} of ${ranked.length}` : "—";
 }
 
 document.getElementById("flip-card").addEventListener("click", () => elements.flashcard.classList.toggle("flipped"));
@@ -1058,12 +980,6 @@ document.getElementById("reset-match").addEventListener("click", buildMatchBoard
 document.getElementById("start-speed").addEventListener("click", startSpeedRound);
 elements.wordbankSearch.addEventListener("input", renderWordBank);
 
-if (elements.refreshLeaderboard) {
-  elements.refreshLeaderboard.addEventListener("click", () => {
-    renderLeaderboard();
-  });
-}
-
 if (elements.clearAnalysis) {
   elements.clearAnalysis.addEventListener("click", () => {
     if (confirm("Clear all performance history? This cannot be undone.")) {
@@ -1083,8 +999,29 @@ elements.modeCards.forEach((button) => {
 document.querySelector("[data-home]").addEventListener("click", () => {
   window.location.hash = "";
 });
-elements.usernameForm.addEventListener("submit", saveUsername);
 window.addEventListener("hashchange", showScreen);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    saveTimeSpent();
+    timeTrackingStart = null;
+  } else {
+    timeTrackingStart = Date.now();
+    renderTimeSpent();
+  }
+});
+window.addEventListener("pagehide", () => {
+  saveTimeSpent();
+  timeTrackingStart = null;
+});
+window.addEventListener("pageshow", () => {
+  if (document.visibilityState === "visible" && timeTrackingStart === null) {
+    timeTrackingStart = Date.now();
+  }
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === TIME_SPENT_KEY) renderTimeSpent();
+});
+window.setInterval(saveTimeSpent, 10000);
 
 populateFlashcardSets();
 renderFlashcard();
@@ -1092,6 +1029,5 @@ resetQuiz();
 renderAnalogy();
 buildMatchBoard();
 renderWordBank();
-renderLeaderboard();
 renderAnalysis();
 showScreen();
