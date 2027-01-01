@@ -503,43 +503,6 @@ input {
   overflow: auto;
 }
 
-.leaderboard-container {
-  overflow-x: auto;
-  max-height: 600px;
-  overflow-y: auto;
-}
-
-.leaderboard-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-
-.leaderboard-table th {
-  text-align: left;
-  padding: 12px;
-  border-bottom: 2px solid var(--line);
-  background: rgba(20, 108, 120, 0.06);
-  font-weight: 700;
-  color: var(--primary);
-  position: sticky;
-  top: 0;
-}
-
-.leaderboard-table td {
-  padding: 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.leaderboard-table tr:hover {
-  background: rgba(241, 174, 43, 0.12);
-}
-
-.leaderboard-table tr.user-row {
-  background: rgba(20, 108, 120, 0.1);
-  font-weight: 700;
-}
-
 .analysis-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -684,15 +647,6 @@ input {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   margin-top: 18px;
-}
-
-.username-form {
-  margin-bottom: 16px;
-  font-weight: 700;
-}
-
-.username-form .toolbar {
-  margin-top: 8px;
 }
 
 @keyframes rise {
